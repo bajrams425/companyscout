@@ -1,0 +1,5 @@
+# Explicit offline browser fixture worker, isolated from normal production entrypoint.
+# Use with a separate Compose project/database/volumes (see docs/VALIDATION.md).
+services:
+  worker:
+    command: [python, -m, tests.fixture_worker]

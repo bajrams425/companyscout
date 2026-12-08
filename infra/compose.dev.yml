@@ -1,0 +1,8 @@
+# Mount current backend source for local validation without rebuilding each edit.
+services:
+  api:
+    volumes: [./services/backend:/app:ro]
+  worker:
+    volumes: [./services/backend:/app:ro]
+  migrate:
+    volumes: [./services/backend:/app:ro]

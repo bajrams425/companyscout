@@ -1,0 +1,79 @@
+name: companyscout
+x-backend: &backend
+  build: ./services/backend
+  init: true
+  environment: &environment
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    VALKEY_URL: redis://valkey:6379/0
+    SESSION_SECRET: ${SESSION_SECRET:?Run scripts/setup.ps1 first}
+    COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    APP_ORIGIN: http://localhost:${WEB_PORT:-3000}
+    DATA_DIR: /data
+    OVERTURE_RELEASE: ${OVERTURE_RELEASE:-}
+    CRAWLER_USER_AGENT: ${CRAWLER_USER_AGENT:-CompanyScout/1.0 (internal company research; respects robots.txt)}
+    OUTREACH_ADMIN_USERS: ${OUTREACH_ADMIN_USERS:-admin}
+    OUTREACH_ENABLE_PROSPECTS: ${OUTREACH_ENABLE_PROSPECTS:-false}
+    OUTREACH_OUTBOUND_DELIVERY_ENABLED: ${OUTREACH_OUTBOUND_DELIVERY_ENABLED:-false}
+    OUTREACH_AUTOMATIC_DELIVERY_ENABLED: ${OUTREACH_AUTOMATIC_DELIVERY_ENABLED:-false}
+    OUTREACH_MAILBOX_ACCESS_ENABLED: ${OUTREACH_MAILBOX_ACCESS_ENABLED:-false}
+  volumes:
+    - research_data:/data
+  depends_on:
+    db: {condition: service_healthy}
+    valkey: {condition: service_healthy}
+    migrate: {condition: service_completed_successfully}
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+services:
+  db:
+    image: postgres:17.11-bookworm
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/setup.ps1 first}
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+  valkey:
+    image: valkey/valkey:8.1.11-trixie
+    command: [valkey-server, --appendonly, 'yes']
+    volumes: [valkey_data:/data]
+    healthcheck:
+      test: [CMD, valkey-cli, ping]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+  migrate:
+    <<: *backend
+    command: [alembic, upgrade, head]
+    depends_on:
+      db: {condition: service_healthy}
+      valkey: {condition: service_healthy}
+    restart: 'no'
+  api:
+    <<: *backend
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 10s
+      retries: 12
+  worker:
+    <<: *backend
+    command: [python, -m, app.worker]
+    stop_grace_period: 30s
+    mem_limit: 2g
+    pids_limit: 128
+  web:
+    build: ./apps/web
+    ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
+    depends_on:
+      api: {condition: service_healthy}
+    init: true
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+volumes:
+  postgres_data:
+  valkey_data:
+  research_data:

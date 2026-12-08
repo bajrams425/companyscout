@@ -1,0 +1,16 @@
+.venv/
+.env
+.env.*
+!.env.example
+node_modules/
+.nuxt/
+.output/
+__pycache__/
+.pytest_cache/
+*.pyc
+data/
+outputs/
+test-results/
+playwright-report/
+*.log
+.cache/

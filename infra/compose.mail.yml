@@ -1,0 +1,12 @@
+# Explicit mailbox opt-in. This external volume holds encrypted OAuth tokens
+# and a separate encryption key, outside PostgreSQL and the Git workspace.
+# Provision/connect using scripts/connect-mailbox.ps1 before enabling this file.
+services:
+  api:
+    volumes: [mail_secrets:/run/companyscout-mail-secrets]
+  worker:
+    volumes: [mail_secrets:/run/companyscout-mail-secrets]
+volumes:
+  mail_secrets:
+    external: true
+    name: companyscout_mail_secrets

@@ -1,0 +1,6 @@
+# Explicit administrator preparation only; normal research never starts this.
+services:
+  api:
+    mem_limit: 4g
+    cpus: 1.0
+    pids_limit: 128
